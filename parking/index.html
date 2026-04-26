@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ParkOS — Smart Parking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #080a0f;
+  --bg2:       #0e1118;
+  --bg3:       #141720;
+  --border:    rgba(255,255,255,0.06);
+  --border2:   rgba(255,255,255,0.11);
+  --text:      #dde1ec;
+  --muted:     #555d72;
+  --muted2:    #3a4154;
+
+  --green:     #00e5a0;
+  --green2:    rgba(0,229,160,0.08);
+  --green3:    rgba(0,229,160,0.18);
+
+  --red:       #ff4d6a;
+  --red2:      rgba(255,77,106,0.08);
+  --red3:      rgba(255,77,106,0.18);
+
+  --amber:     #ffb930;
+  --amber2:    rgba(255,185,48,0.08);
+
+  --purple:    #a78bfa;
+  --purple2:   rgba(167,139,250,0.1);
+  --purple3:   rgba(167,139,250,0.22);
+
+  --blue:      #60a5fa;
+  --blue2:     rgba(96,165,250,0.08);
+
+  --mono:      'JetBrains Mono', monospace;
+  --display:   'Syne', sans-serif;
+}
+
+html, body { height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--display);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── grid bg texture ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wrap {
+  position: relative;
+  z-index: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 2rem 4rem;
+}
+
+/* ── header ── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2.5rem;
+}
+
+.logo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.logo-mark {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, var(--green), var(--blue));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.logo-sub {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid var(--border2);
+  border-radius: 100px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--muted);
+  background: var(--bg2);
+}
+
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: breathe 2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--green); }
+  50%       { opacity: 0.4; box-shadow: none; }
+}
+
+/* ── stat bar ── */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 2rem;
+}
+
+.stat {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+
+.stat.s-total::after  { background: var(--blue); }
+.stat.s-avail::after  { background: var(--green); }
+.stat.s-occ::after    { background: var(--red); }
+.stat.s-pct::after    { background: var(--amber); }
+
+.stat-label {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.stat-num {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.stat.s-total .stat-num  { color: var(--blue); }
+.stat.s-avail .stat-num  { color: var(--green); }
+.stat.s-occ   .stat-num  { color: var(--red); }
+.stat.s-pct   .stat-num  { color: var(--amber); }
+
+/* ── main layout ── */
+.main {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+/* ── lot panel ── */
+.lot-panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.5rem;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+.panel-title {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.entry-tag {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--purple);
+  background: var(--purple2);
+  border: 1px solid var(--purple3);
+  padding: 3px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.06em;
+}
+
+/* ── parking grid ── */
+.col-labels {
+  display: flex;
+  gap: 8px;
+  padding-left: 28px;
+  margin-bottom: 6px;
+}
+
+.col-lbl {
+  flex: 1;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--muted2);
+}
+
+.grid-wrap {
+  display: flex;
+  gap: 8px;
+}
+
+.row-lbls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.row-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--muted);
+  width: 20px;
+  height: 70px;
+}
+
+.p-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  flex: 1;
+}
+
+.slot {
+  height: 70px;
+  border-radius: 10px;
+  border: 1px solid var(--border2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  position: relative;
+  overflow: hidden;
+  cursor: default;
+}
+
+.slot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.slot.empty {
+  background: var(--green2);
+  border-color: rgba(0,229,160,0.15);
+}
+
+.slot.empty::before {
+  background: radial-gradient(circle at 50% 0%, rgba(0,229,160,0.15), transparent 70%);
+  opacity: 1;
+}
+
+.slot.occupied {
+  background: var(--red2);
+  border-color: rgba(255,77,106,0.15);
+}
+
+.slot.occupied::before {
+  background: radial-gradient(circle at 50% 0%, rgba(255,77,106,0.12), transparent 70%);
+  opacity: 1;
+}
+
+.slot.highlight {
+  background: var(--purple2);
+  border-color: var(--purple);
+  border-width: 1.5px;
+  transform: scale(1.06);
+  box-shadow: 0 0 20px rgba(167,139,250,0.25);
+}
+
+.slot.freed {
+  background: rgba(0,229,160,0.14);
+  border-color: var(--green);
+  border-width: 1.5px;
+  box-shadow: 0 0 18px rgba(0,229,160,0.2);
+}
+
+@keyframes popIn {
+  0%   { transform: scale(0.85); opacity: 0; }
+  60%  { transform: scale(1.08); }
+  100% { transform: scale(1);    opacity: 1; }
+}
+
+.slot-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: all 0.2s;
+}
+
+.slot-id {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.slot.empty    .slot-id { color: rgba(0,229,160,0.7); }
+.slot.occupied .slot-id { color: rgba(255,77,106,0.7); }
+.slot.highlight .slot-id { color: var(--purple); }
+.slot.freed     .slot-id { color: var(--green); }
+
+.slot-dist {
+  font-family: var(--mono);
+  font-size: 0.52rem;
+  color: var(--muted2);
+}
+
+.legend {
+  display: flex;
+  gap: 20px;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.leg-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+
+.leg-swatch {
+  width: 12px; height: 12px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+
+.leg-swatch.empty    { background: var(--green2); border-color: rgba(0,229,160,0.3); }
+.leg-swatch.occupied { background: var(--red2);   border-color: rgba(255,77,106,0.3); }
+.leg-swatch.assigned { background: var(--purple2); border-color: var(--purple); }
+
+/* ── sidebar ── */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.25rem;
+}
+
+/* next slot display */
+.next-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 1.25rem;
+}
+
+.next-label {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.next-value {
+  font-family: var(--mono);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--purple);
+  letter-spacing: 0.05em;
+}
+
+.next-dist {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--muted);
+}
+
+/* form */
+.field-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+
+.field {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+input[type="text"] {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  outline: none;
+  transition: border-color 0.2s;
+  text-transform: uppercase;
+}
+
+input[type="text"]::placeholder { color: var(--muted2); text-transform: none; }
+input[type="text"]:focus { border-color: var(--purple); }
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin-bottom: 7px;
+}
+
+.btn:last-child { margin-bottom: 0; }
+.btn:active { transform: scale(0.97); }
+
+.btn-park {
+  background: var(--green2);
+  color: var(--green);
+  border-color: rgba(0,229,160,0.2);
+}
+.btn-park:hover { background: var(--green3); border-color: rgba(0,229,160,0.4); }
+
+.btn-remove {
+  background: var(--red2);
+  color: var(--red);
+  border-color: rgba(255,77,106,0.2);
+}
+.btn-remove:hover { background: var(--red3); border-color: rgba(255,77,106,0.4); }
+
+/* car list */
+.car-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border2) transparent;
+}
+
+.car-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  animation: popIn 0.25s ease;
+}
+
+.car-id-txt {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--text);
+}
+
+.car-slot-txt {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--purple);
+  background: var(--purple2);
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+
+.empty-state {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--muted2);
+  text-align: center;
+  padding: 1rem 0;
+}
+
+/* log */
+.log-scroll {
+  max-height: 180px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border2) transparent;
+}
+
+.log-row {
+  display: flex;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 0.63rem;
+  line-height: 1.5;
+}
+
+.log-row:last-child { border-bottom: none; }
+.log-time { color: var(--muted2); flex-shrink: 0; }
+.log-text { color: var(--text); }
+.log-text.ok   { color: var(--green); }
+.log-text.err  { color: var(--red); }
+.log-text.info { color: var(--blue); }
+
+/* toast */
+.toast {
+  position: fixed;
+  bottom: 2rem; right: 2rem;
+  padding: 11px 18px;
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  z-index: 999;
+  backdrop-filter: blur(8px);
+}
+
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.ok  { background: rgba(0,229,160,0.12); color: var(--green); border: 1px solid rgba(0,229,160,0.3); }
+.toast.err { background: rgba(255,77,106,0.12); color: var(--red);   border: 1px solid rgba(255,77,106,0.3); }
+
+/* occupancy bar */
+.occ-bar-wrap {
+  margin-top: 8px;
+  height: 4px;
+  background: var(--bg3);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.occ-bar {
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--green), var(--amber));
+  transition: width 0.5s ease;
+}
+
+/* loading state */
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--muted);
+  gap: 10px;
+}
+
+.spin {
+  width: 16px; height: 16px;
+  border: 2px solid var(--border2);
+  border-top-color: var(--purple);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* error banner */
+.err-banner {
+  background: var(--red2);
+  border: 1px solid rgba(255,77,106,0.25);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--red);
+  margin-bottom: 1rem;
+  display: none;
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="header">
+    <div class="logo">
+      <span class="logo-mark">ParkOS</span>
+      <span class="logo-sub">Smart Parking · Floor 1 · 4×5</span>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-txt">Connecting…</span>
+    </div>
+  </header>
+
+  <div class="err-banner" id="err-banner">
+    Cannot reach the Flask server. Make sure <code>python app.py</code> is running on port 5000.
+  </div>
+
+  <div class="stats">
+    <div class="stat s-total">
+      <div class="stat-label">Total Slots</div>
+      <div class="stat-num" id="s-total">—</div>
+    </div>
+    <div class="stat s-avail">
+      <div class="stat-label">Available</div>
+      <div class="stat-num" id="s-avail">—</div>
+      <div class="occ-bar-wrap"><div class="occ-bar" id="avail-bar" style="width:100%"></div></div>
+    </div>
+    <div class="stat s-occ">
+      <div class="stat-label">Occupied</div>
+      <div class="stat-num" id="s-occ">—</div>
+    </div>
+    <div class="stat s-pct">
+      <div class="stat-label">Occupancy</div>
+      <div class="stat-num" id="s-pct">—</div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- Lot -->
+    <div class="lot-panel">
+      <div class="panel-head">
+        <span class="panel-title">Parking Lot — Floor 1</span>
+        <span class="entry-tag">ENTRY → A1</span>
+      </div>
+
+      <div class="col-labels" id="col-labels"></div>
+
+      <div class="grid-wrap">
+        <div class="row-lbls" id="row-lbls"></div>
+        <div class="p-grid"   id="p-grid">
+          <div class="loading"><div class="spin"></div>Loading from C backend…</div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <div class="leg-item"><div class="leg-swatch empty"></div>Empty</div>
+        <div class="leg-item"><div class="leg-swatch occupied"></div>Occupied</div>
+        <div class="leg-item"><div class="leg-swatch assigned"></div>Just assigned / freed</div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+
+      <div class="card">
+        <div class="panel-title" style="margin-bottom:1rem">Control Panel</div>
+
+        <div class="next-wrap">
+          <div>
+            <div class="next-label">Next Best Slot</div>
+            <div class="next-dist" id="next-dist"></div>
+          </div>
+          <div class="next-value" id="next-slot">—</div>
+        </div>
+
+        <label class="field-label">Car ID</label>
+        <div class="field">
+          <input type="text" id="car-input" placeholder="e.g. MH01AB1234" maxlength="20">
+        </div>
+        <button class="btn btn-park"   onclick="doPark()">⊕ Park Car</button>
+        <button class="btn btn-remove" onclick="doRemove()">⊖ Remove Car</button>
+      </div>
+
+      <div class="card">
+        <div class="panel-title" style="margin-bottom:0.9rem">Currently Parked</div>
+        <div class="car-list" id="car-list">
+          <div class="empty-state">No cars parked</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panel-title" style="margin-bottom:0.9rem">Activity Log</div>
+        <div class="log-scroll" id="log-scroll"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const ROWS = 4, COLS = 5, ROW_NAMES = ['A','B','C','D'];
+let lastHighlight = null, lastFreed = null, highlightTimer = null;
+
+/* ── build static labels ─────────────────────────────────────── */
+(function buildLabels() {
+  const colWrap = document.getElementById('col-labels');
+  for (let c = 0; c < COLS; c++) {
+    const d = document.createElement('div');
+    d.className = 'col-lbl'; d.textContent = c + 1;
+    colWrap.appendChild(d);
+  }
+  const rowWrap = document.getElementById('row-lbls');
+  for (let r = 0; r < ROWS; r++) {
+    const d = document.createElement('div');
+    d.className = 'row-lbl'; d.textContent = ROW_NAMES[r];
+    rowWrap.appendChild(d);
+  }
+})();
+
+/* ── render grid from backend data ──────────────────────────── */
+function renderGrid(gridData, highlightSlot, freedSlot) {
+  const wrap = document.getElementById('p-grid');
+  wrap.innerHTML = '';
+
+  gridData.forEach(s => {
+    const el = document.createElement('div');
+    let cls = 'slot ';
+    if (s.id === highlightSlot)     cls += 'highlight';
+    else if (s.id === freedSlot)    cls += 'freed';
+    else if (s.occupied)            cls += 'occupied';
+    else                            cls += 'empty';
+    el.className = cls;
+
+    const icon = document.createElement('div');
+    icon.className = 'slot-icon';
+    icon.style.fontSize = '16px';
+    icon.textContent = s.occupied ? '🚗' : '';
+
+    const idEl = document.createElement('div');
+    idEl.className = 'slot-id';
+    idEl.textContent = s.id;
+
+    const dEl = document.createElement('div');
+    dEl.className = 'slot-dist';
+    dEl.textContent = 'd=' + s.distance;
+
+    el.appendChild(icon); el.appendChild(idEl); el.appendChild(dEl);
+    wrap.appendChild(el);
+  });
+}
+
+/* ── update stats ───────────────────────────────────────────── */
+function updateStats(data) {
+  const total = data.total || 20;
+  const occ   = data.occupied || (total - (data.available || 0));
+  const avail = data.available != null ? data.available : (total - occ);
+  const pct   = total > 0 ? Math.round(occ / total * 100) : 0;
+
+  document.getElementById('s-total').textContent = total;
+  document.getElementById('s-avail').textContent = avail;
+  document.getElementById('s-occ').textContent   = occ;
+  document.getElementById('s-pct').textContent   = pct + '%';
+  document.getElementById('avail-bar').style.width =
+    Math.round(avail / total * 100) + '%';
+
+  document.getElementById('next-slot').textContent =
+    data.next_slot || '—';
+  document.getElementById('next-dist').textContent =
+    data.next_slot ? 'distance: ' + data.next_dist : '';
+}
+
+/* ── update car list ────────────────────────────────────────── */
+function updateCarList(cars) {
+  const wrap = document.getElementById('car-list');
+  const entries = Object.entries(cars || {});
+  if (!entries.length) {
+    wrap.innerHTML = '<div class="empty-state">No cars parked</div>';
+    return;
+  }
+  wrap.innerHTML = entries.map(([car, slot]) =>
+    `<div class="car-item">
+       <span class="car-id-txt">${car}</span>
+       <span class="car-slot-txt">${slot}</span>
+     </div>`
+  ).join('');
+}
+
+/* ── log ────────────────────────────────────────────────────── */
+function addLog(msg, type) {
+  const wrap = document.getElementById('log-scroll');
+  const now  = new Date();
+  const t    = [now.getHours(), now.getMinutes(), now.getSeconds()]
+                 .map(n => String(n).padStart(2,'0')).join(':');
+  const row  = document.createElement('div');
+  row.className = 'log-row';
+  row.innerHTML = `<span class="log-time">${t}</span>
+                   <span class="log-text ${type}">${msg}</span>`;
+  wrap.insertBefore(row, wrap.firstChild);
+}
+
+/* ── toast ──────────────────────────────────────────────────── */
+let toastTimer;
+function showToast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type + ' show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+/* ── apply full state update ────────────────────────────────── */
+function applyState(data, highlightSlot, freedSlot) {
+  renderGrid(data.grid, highlightSlot, freedSlot);
+  updateStats(data);
+  updateCarList(data.cars);
+
+  if (highlightTimer) clearTimeout(highlightTimer);
+  if (highlightSlot || freedSlot) {
+    highlightTimer = setTimeout(() => {
+      renderGrid(data.grid, null, null);
+    }, 1800);
+  }
+}
+
+/* ── API calls ──────────────────────────────────────────────── */
+async function api(url, opts) {
+  try {
+    const r = await fetch(url, opts);
+    return await r.json();
+  } catch {
+    document.getElementById('err-banner').style.display = 'block';
+    document.getElementById('status-dot').style.background = 'var(--red)';
+    document.getElementById('status-dot').style.boxShadow  = '0 0 8px var(--red)';
+    document.getElementById('status-txt').textContent = 'Disconnected';
+    document.getElementById('status-dot').style.animation = 'none';
+    return null;
+  }
+}
+
+async function loadStatus() {
+  const d = await api('/api/status');
+  if (!d) return;
+  document.getElementById('err-banner').style.display = 'none';
+  document.getElementById('status-txt').textContent = 'C backend live';
+  applyState(d, null, null);
+}
+
+async function doPark() {
+  const input  = document.getElementById('car-input');
+  const carId  = input.value.trim().toUpperCase();
+  if (!carId) { showToast('Enter a Car ID', 'err'); return; }
+
+  const d = await api('/api/park', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({car_id: carId})
+  });
+  if (!d) return;
+
+  if (d.ok) {
+    addLog(`${carId} → ${d.assigned_slot} (dist ${d.distance})`, 'ok');
+    showToast('Assigned: ' + d.assigned_slot, 'ok');
+    applyState(d, d.assigned_slot, null);
+    input.value = '';
+  } else {
+    addLog(d.msg, 'err');
+    showToast(d.msg, 'err');
+  }
+}
+
+async function doRemove() {
+  const input  = document.getElementById('car-input');
+  const carId  = input.value.trim().toUpperCase();
+  if (!carId) { showToast('Enter a Car ID', 'err'); return; }
+
+  const d = await api('/api/remove', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({car_id: carId})
+  });
+  if (!d) return;
+
+  if (d.ok) {
+    addLog(`${carId} left — ${d.freed_slot} free`, 'ok');
+    showToast(d.freed_slot + ' is now free', 'ok');
+    applyState(d, null, d.freed_slot);
+    input.value = '';
+  } else {
+    addLog(d.msg, 'err');
+    showToast(d.msg, 'err');
+  }
+}
+
+/* Enter key shortcut */
+document.getElementById('car-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doPark();
+});
+
+/* boot */
+loadStatus().then(() => addLog('Connected to C backend', 'info'));
+</script>
+</body>
+</html>

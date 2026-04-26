@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Parking Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161e;
+    --surface2: #1a1e28;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --green: #22c55e;
+    --green-dim: rgba(34,197,94,0.12);
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.12);
+    --amber: #f59e0b;
+    --amber-dim: rgba(245,158,11,0.12);
+    --blue: #3b82f6;
+    --blue-dim: rgba(59,130,246,0.12);
+    --accent: #6366f1;
+    --accent-dim: rgba(99,102,241,0.15);
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  .header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-left h1 {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .header-left p {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-family: var(--mono);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .badge.live { background: var(--green-dim); color: var(--green); }
+  .badge.live::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 2rem;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+  }
+
+  .stat-label {
+    font-size: 0.7rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .stat-value.green { color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.amber { color: var(--amber); }
+  .stat-value.blue { color: var(--blue); }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .lot-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+  }
+
+  .lot-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+  }
+
+  .lot-title {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .entry-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--accent);
+    background: var(--accent-dim);
+    padding: 3px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+  }
+
+  .row-labels {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .grid-container {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .row-label-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 2px;
+  }
+
+  .row-label {
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-weight: 700;
+    width: 20px;
+  }
+
+  .col-labels {
+    display: flex;
+    gap: 8px;
+    margin-left: 32px;
+    margin-bottom: 6px;
+  }
+
+  .col-label {
+    width: 64px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+
+  .parking-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 64px);
+    gap: 8px;
+  }
+
+  .slot {
+    width: 64px;
+    height: 64px;
+    border-radius: 6px;
+    border: 1px solid var(--border2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slot.empty {
+    background: var(--green-dim);
+    border-color: rgba(34,197,94,0.2);
+  }
+
+  .slot.empty:hover {
+    background: rgba(34,197,94,0.2);
+    border-color: rgba(34,197,94,0.4);
+    transform: scale(1.04);
+  }
+
+  .slot.occupied {
+    background: var(--red-dim);
+    border-color: rgba(239,68,68,0.2);
+    cursor: default;
+  }
+
+  .slot.highlighted {
+    background: rgba(99,102,241,0.2);
+    border-color: var(--accent);
+    animation: highlightPulse 0.6s ease;
+  }
+
+  @keyframes highlightPulse {
+    0% { transform: scale(1.1); box-shadow: 0 0 0 4px rgba(99,102,241,0.3); }
+    100% { transform: scale(1); box-shadow: none; }
+  }
+
+  .slot-id {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .slot.empty .slot-id { color: var(--green); }
+  .slot.occupied .slot-id { color: var(--red); }
+  .slot.highlighted .slot-id { color: var(--accent); }
+
+  .slot-dist {
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .car-icon {
+    font-size: 1.3rem;
+    margin-bottom: 2px;
+  }
+
+  .slot.occupied .car-icon { filter: none; }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 2px;
+  }
+
+  .legend-dot.empty { background: var(--green); opacity: 0.5; }
+  .legend-dot.occupied { background: var(--red); opacity: 0.5; }
+  .legend-dot.assigned { background: var(--accent); }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  .form-group {
+    margin-bottom: 12px;
+  }
+
+  .form-label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 5px;
+    font-family: var(--mono);
+  }
+
+  input[type="text"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+
+  input[type="text"]::placeholder {
+    color: var(--muted);
+  }
+
+  .btn {
+    width: 100%;
+    padding: 9px 16px;
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-transform: uppercase;
+  }
+
+  .btn:active { transform: scale(0.98); }
+
+  .btn-park {
+    background: var(--green-dim);
+    color: var(--green);
+    border-color: rgba(34,197,94,0.25);
+    margin-bottom: 8px;
+  }
+
+  .btn-park:hover {
+    background: rgba(34,197,94,0.2);
+    border-color: rgba(34,197,94,0.4);
+  }
+
+  .btn-remove {
+    background: var(--red-dim);
+    color: var(--red);
+    border-color: rgba(239,68,68,0.25);
+  }
+
+  .btn-remove:hover {
+    background: rgba(239,68,68,0.2);
+    border-color: rgba(239,68,68,0.4);
+  }
+
+  .next-slot {
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .next-slot-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .next-slot-value {
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .log-panel {
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .log-entry {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    line-height: 1.5;
+  }
+
+  .log-entry:last-child { border-bottom: none; }
+
+  .log-time {
+    color: var(--muted);
+    flex-shrink: 0;
+    font-size: 0.6rem;
+  }
+
+  .log-msg { color: var(--text); }
+  .log-msg.success { color: var(--green); }
+  .log-msg.error { color: var(--red); }
+  .log-msg.info { color: var(--blue); }
+
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s ease;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+  .toast.error { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+
+  .occupied-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 160px;
+    overflow-y: auto;
+  }
+
+  .occupied-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface2);
+    border-radius: 5px;
+    padding: 6px 10px;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+  }
+
+  .occupied-car { color: var(--text); }
+  .occupied-slot { color: var(--accent); }
+
+  .empty-state {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 1rem 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>SMART PARKING SYSTEM</h1>
+    <p>Floor 1 &nbsp;/&nbsp; 4×5 Grid &nbsp;/&nbsp; Min-Heap + HashMap</p>
+  </div>
+  <div class="badge live">LIVE</div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-label">Total Slots</div>
+    <div class="stat-value blue" id="stat-total">20</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Available</div>
+    <div class="stat-value green" id="stat-available">20</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Occupied</div>
+    <div class="stat-value red" id="stat-occupied">0</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Occupancy</div>
+    <div class="stat-value amber" id="stat-pct">0%</div>
+  </div>
+</div>
+
+<div class="main-grid">
+  <div class="lot-wrapper">
+    <div class="lot-header">
+      <span class="lot-title">Parking Lot — Floor 1</span>
+      <span class="entry-label">ENTRY → A1</span>
+    </div>
+
+    <div class="col-labels" id="col-labels"></div>
+    <div class="grid-container">
+      <div class="row-label-col" id="row-labels"></div>
+      <div class="parking-grid" id="parking-grid"></div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot empty"></div>Empty</div>
+      <div class="legend-item"><div class="legend-dot occupied"></div>Occupied</div>
+      <div class="legend-item"><div class="legend-dot assigned"></div>Just assigned</div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="panel">
+      <div class="panel-title">Next Best Slot</div>
+      <div class="next-slot">
+        <div>
+          <div class="next-slot-label">Recommended</div>
+        </div>
+        <div class="next-slot-value" id="next-slot-display">A1</div>
+      </div>
+
+      <div class="panel-title">Park a Car</div>
+      <div class="form-group">
+        <label class="form-label">Car ID</label>
+        <input type="text" id="car-id-input" placeholder="e.g. MH01AB1234">
+      </div>
+      <button class="btn btn-park" onclick="parkCar()">+ Park Car</button>
+      <button class="btn btn-remove" onclick="removeCar()">− Remove Car</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Currently Parked</div>
+      <div class="occupied-list" id="occupied-list">
+        <div class="empty-state">No cars parked yet</div>
+      </div>
+    </div>
+
+    <div class="panel log-panel">
+      <div class="panel-title">Activity Log</div>
+      <div id="log-container"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const ROWS = 4, COLS = 5;
+const ROW_NAMES = ['A','B','C','D'];
+
+const slots = [];
+const heap = [];
+const carMap = {};
+
+let highlightTimeout = null;
+
+function dist(r, c) { return r + c; }
+
+function initSlots() {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const s = {
+        id: ROW_NAMES[r] + (c+1),
+        row: r, col: c,
+        occupied: false,
+        distance: dist(r, c)
+      };
+      slots.push(s);
+      heapPush(s);
+    }
+  }
+}
+
+function heapPush(s) {
+  heap.push(s);
+  let i = heap.length - 1;
+  while (i > 0) {
+    const p = Math.floor((i-1)/2);
+    if (heap[p].distance > heap[i].distance) {
+      [heap[p], heap[i]] = [heap[i], heap[p]];
+      i = p;
+    } else break;
+  }
+}
+
+function heapPop() {
+  if (!heap.length) return null;
+  const top = heap[0];
+  const last = heap.pop();
+  if (heap.length) {
+    heap[0] = last;
+    let i = 0;
+    while (true) {
+      let sm = i, l = 2*i+1, r = 2*i+2;
+      if (l < heap.length && heap[l].distance < heap[sm].distance) sm = l;
+      if (r < heap.length && heap[r].distance < heap[sm].distance) sm = r;
+      if (sm !== i) { [heap[i], heap[sm]] = [heap[sm], heap[i]]; i = sm; }
+      else break;
+    }
+  }
+  return top;
+}
+
+function heapPeek() { return heap.length ? heap[0] : null; }
+
+function parkCar() {
+  const input = document.getElementById('car-id-input');
+  const carId = input.value.trim().toUpperCase();
+  if (!carId) { showToast('Enter a Car ID', 'error'); return; }
+  if (carMap[carId]) { showToast(carId + ' already parked', 'error'); return; }
+  if (!heap.length) { showToast('Parking lot is FULL', 'error'); return; }
+
+  const s = heapPop();
+  s.occupied = true;
+  carMap[carId] = s.id;
+
+  addLog(`${carId} → Slot ${s.id} (dist: ${s.distance})`, 'success');
+  showToast('Assigned: ' + s.id, 'success');
+  input.value = '';
+
+  renderGrid(s.id);
+  updateStats();
+  updateNextSlot();
+  updateOccupiedList();
+}
+
+function removeCar() {
+  const input = document.getElementById('car-id-input');
+  const carId = input.value.trim().toUpperCase();
+  if (!carId) { showToast('Enter a Car ID', 'error'); return; }
+  if (!carMap[carId]) { showToast(carId + ' not found', 'error'); return; }
+
+  const slotId = carMap[carId];
+  const s = slots.find(x => x.id === slotId);
+  s.occupied = false;
+  heapPush(s);
+  delete carMap[carId];
+
+  addLog(`${carId} left — Slot ${slotId} free`, 'info');
+  showToast(slotId + ' is now free', 'success');
+  input.value = '';
+
+  renderGrid(slotId);
+  updateStats();
+  updateNextSlot();
+  updateOccupiedList();
+}
+
+function renderGrid(highlightId) {
+  const grid = document.getElementById('parking-grid');
+  grid.innerHTML = '';
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const s = slots[r * COLS + c];
+      const el = document.createElement('div');
+      el.className = 'slot ' + (s.occupied ? 'occupied' : 'empty');
+      if (s.id === highlightId) el.classList.add('highlighted');
+
+      const icon = document.createElement('div');
+      icon.className = 'car-icon';
+      icon.textContent = s.occupied ? '🚗' : '';
+      icon.style.fontSize = '16px';
+
+      const idEl = document.createElement('div');
+      idEl.className = 'slot-id';
+      idEl.textContent = s.id;
+
+      const distEl = document.createElement('div');
+      distEl.className = 'slot-dist';
+      distEl.textContent = 'd=' + s.distance;
+
+      el.appendChild(icon);
+      el.appendChild(idEl);
+      el.appendChild(distEl);
+      grid.appendChild(el);
+    }
+  }
+
+  const rowLabels = document.getElementById('row-labels');
+  rowLabels.innerHTML = '';
+  for (let r = 0; r < ROWS; r++) {
+    const el = document.createElement('div');
+    el.className = 'row-label';
+    el.textContent = ROW_NAMES[r];
+    rowLabels.appendChild(el);
+  }
+}
+
+function buildColLabels() {
+  const el = document.getElementById('col-labels');
+  for (let c = 0; c < COLS; c++) {
+    const d = document.createElement('div');
+    d.className = 'col-label';
+    d.textContent = c + 1;
+    el.appendChild(d);
+  }
+}
+
+function updateStats() {
+  const occ = Object.keys(carMap).length;
+  const avail = ROWS * COLS - occ;
+  document.getElementById('stat-available').textContent = avail;
+  document.getElementById('stat-occupied').textContent = occ;
+  document.getElementById('stat-pct').textContent = Math.round(occ / (ROWS*COLS) * 100) + '%';
+}
+
+function updateNextSlot() {
+  const next = heapPeek();
+  document.getElementById('next-slot-display').textContent = next ? next.id : '—';
+}
+
+function updateOccupiedList() {
+  const container = document.getElementById('occupied-list');
+  const entries = Object.entries(carMap);
+  if (!entries.length) {
+    container.innerHTML = '<div class="empty-state">No cars parked yet</div>';
+    return;
+  }
+  container.innerHTML = entries.map(([car, slot]) =>
+    `<div class="occupied-item"><span class="occupied-car">${car}</span><span class="occupied-slot">${slot}</span></div>`
+  ).join('');
+}
+
+function addLog(msg, type) {
+  const container = document.getElementById('log-container');
+  const now = new Date();
+  const time = now.getHours().toString().padStart(2,'0') + ':' +
+               now.getMinutes().toString().padStart(2,'0') + ':' +
+               now.getSeconds().toString().padStart(2,'0');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="log-time">${time}</span><span class="log-msg ${type}">${msg}</span>`;
+  container.insertBefore(entry, container.firstChild);
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type + ' show';
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+document.getElementById('car-id-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') parkCar();
+});
+
+initSlots();
+buildColLabels();
+renderGrid(null);
+updateStats();
+updateNextSlot();
+updateOccupiedList();
+addLog('System initialized — 20 slots ready', 'info');
+</script>
+</body>
+</html>
